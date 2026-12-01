@@ -4,20 +4,21 @@
 const char *str = NULL;
 int ptr = 0;
 
-int GetG2(const char *s);
+int GetG3(const char *s);
 int GetE();
+int GetT();
 int GetN();
 void SyntaxError();
 
 int main(){
 
-    int val = GetG2("13+2+10-18$");
+    int val = GetG3("13*2+10-18/3$");
     printf("val = %d", val);
 
     return 0;
 }
 
-int GetG2(const char *s){
+int GetG3(const char *s){
     str = s;
     ptr = 0;
     int val = GetE();
@@ -30,16 +31,32 @@ int GetG2(const char *s){
 }
 
 int GetE(){
-    int val1 = GetN();
+    int val1 = GetT();
     while(str[ptr] == '+' || str[ptr] == '-'){
         int op = str[ptr];
         ptr++;
-        int val2 = GetN();
+        int val2 = GetT();
         if(op == '+'){
             val1 += val2; 
         }
         else{
             val1 -= val2;
+        }
+    } 
+    return val1;
+}
+
+int GetT(){
+    int val1 = GetN();
+    while(str[ptr] == '*' || str[ptr] == '/'){
+        int op = str[ptr];
+        ptr++;
+        int val2 = GetN();
+        if(op == '*'){
+            val1 *= val2; 
+        }
+        else{
+            val1 /= val2;
         }
     } 
     return val1;
