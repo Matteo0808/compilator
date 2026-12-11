@@ -1,90 +1,129 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <assert.h>
 
-const char *str = NULL;
-int ptr = 0;
+#include "tree.cpp"
+#include "DSL.h"
 
-int GetG4(const char *s);
-int GetE();
-int GetT();
-int GetP();
-int GetN();
+node_t *StringParsing(const char *str);
+
+node_t *GetG4(const char *str);
+node_t *GetE(const char *str, int *ptr);
+node_t *GetT(const char *str, int *ptr);
+node_t *GetP(const char *str, int *ptr);
+node_t *GetN(const char *str, int *ptr);
 void SyntaxError();
 
 int main(){
 
-    int val = GetG4("13*(2+10)-18/3$");
-    printf("val = %d", val);
+    tree_t tree = {};
+
+    const char *str = "10*2+5*(20*4+100)+1$";
+    tree.root = StringParsing(str);
+
+    TREE_DUMP(&tree);
 
     return 0;
 }
 
-int GetG4(const char *s){
-    str = s;
-    ptr = 0;
-    int val = GetE();
+node_t *StringParsing(const char *str){
+    assert(str != NULL);
+
+    return GetG4(str);
+}
+
+node_t *GetG4(const char *str){
+    assert(str != NULL);
+
+    int ptr = 0;
+    node_t *node_val = GetE(str, &ptr);
     if(str[ptr] != '$'){
         printf("%c\n", str[ptr]);
         SyntaxError();
     }
     ptr++;
-    return val;
+    
+    return node_val;
 }
 
-int GetE(){
-    int val1 = GetT();
-    while(str[ptr] == '+' || str[ptr] == '-'){
-        int op = str[ptr];
-        ptr++;
-        int val2 = GetT();
+node_t *GetE(const char *str, int *ptr){
+    assert(str != NULL);
+    assert(ptr != NULL);
+    assert(*ptr >= 0);
+
+    node_t *node_val1 = GetT(str, ptr);
+    while(str[*ptr] == '+' || str[*ptr] == '-'){
+        int op = str[*ptr];
+        (*ptr)++;
+        node_t *node_val2 = GetT(str, ptr);
+        node_t *node_op = NULL; 
         if(op == '+'){
-            val1 += val2; 
+            node_op = OP(ADD);                       
         }
         else{
-            val1 -= val2;
+            node_op = OP(SUB);
         }
+        TreeNodeLink(node_val1, node_op, LEFT);
+        TreeNodeLink(node_val2, node_op, RIGHT);
+        node_val1 = node_op;
     } 
-    return val1;
+    return node_val1;
 }
 
-int GetT(){
-    int val1 = GetP();
-    while(str[ptr] == '*' || str[ptr] == '/'){
-        int op = str[ptr];
-        ptr++;
-        int val2 = GetP();
+node_t *GetT(const char *str, int *ptr){
+    assert(str != NULL);
+    assert(ptr != NULL);
+    assert(*ptr >= 0);
+
+    node_t *node_val1 = GetP(str, ptr);
+    while(str[*ptr] == '*' || str[*ptr] == '/'){
+        int op = str[*ptr];
+        (*ptr)++;
+        node_t *node_val2 = GetP(str, ptr);
+        node_t *node_op = NULL;
         if(op == '*'){
-            val1 *= val2; 
+            node_op = OP(MUL); 
         }
         else{
-            val1 /= val2;
+            node_op = OP(DIV);
         }
+        TreeNodeLink(node_val1, node_op, LEFT);
+        TreeNodeLink(node_val2, node_op, RIGHT);
+        node_val1 = node_op;
     } 
-    return val1;
+    return node_val1;
 }
 
-int GetP(){
-    if(str[ptr] == '('){
-        ptr++;
-        int val = GetE();
-        if(str[ptr] != ')'){
+node_t *GetP(const char *str, int *ptr){
+    assert(str != NULL);
+    assert(ptr != NULL);
+    assert(*ptr >= 0);
+
+    if(str[*ptr] == '('){
+        (*ptr)++;
+        node_t *node_val = GetE(str, ptr);
+        if(str[*ptr] != ')'){
             SyntaxError();
         }
-        ptr++;
-        return val;
+        (*ptr)++;
+        return node_val;
     }
     else{
-        return GetN();
+        return GetN(str, ptr);
     }
 }
 
-int GetN(){
+node_t *GetN(const char *str, int *ptr){
+    assert(str != NULL);
+    assert(ptr != NULL);
+    assert(*ptr >= 0);
+
     int val = 0;
-    while('0' <= str[ptr] && str[ptr] <= '9'){
-        val = val * 10 + (str[ptr] - '0');
-        ptr++;
+    while('0' <= str[*ptr] && str[*ptr] <= '9'){
+        val = val * 10 + (str[*ptr] - '0');
+        (*ptr)++;
     }
-    return val;
+    return NUM(val);
 }
 
 void SyntaxError(){
