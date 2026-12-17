@@ -11,27 +11,34 @@
 
 static size_t global_node_counter = 0;
 
-const char *const ERROR_COL = "#ff0000";
+const char *const ERROR_COL  = "#ff0000";
 
-const char *const OP_COL =  "#ffd000";
-const char *const VAR_COL = "#ff00bb";
-const char *const NUM_COL = "#00ff4c";
+const char *const ASSIGN_COL =  "#d900ff";
+const char *const SEP_COL    =  "#00ff6e";
+const char *const OP_COL     =  "#ffd000";
+const char *const VAR_COL    = "#ff00bb";
+const char *const NUM_COL    = "#00ff4c";
 
 const char *const BG_COL = "#c0f3ff";
 const char *const SEP_LINE = "____________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________\n\n\n";
 
 enum type_of_node{
+    TYPE_ERROR = -1,
     NUM = 0,
     VAR = 1,
-    OP = 2
+    OP = 2,
+    NODE_SEP = 3,
+    NODE_ASSIGN = 4,
+    NODE_IF = 5
 };
 
 enum operations_t{
     OP_ERROR = -1,
-    ADD = 0,
-    SUB,
-    MUL,
-    DIV
+    OP_ADD,
+    OP_SUB,
+    OP_MUL,
+    OP_DIV,
+    OP_POW,
 };
 
 enum side_t{
@@ -42,7 +49,7 @@ enum side_t{
 
 union elem_t{
     int int_value;
-    char char_value;
+    const char *str_value;
     operations_t op_value;
 };
 
@@ -69,51 +76,61 @@ enum tree_error_list{
     TREE_ERROR_INVALID_ENTRY_IN_FILE = 7
 };
 
-tree_error_list TreeNodeAdd(tree_t *tree, node_t *parent_node, side_t side, type_of_node type, elem_t value);
+node_t *TreeNewNode(type_of_node type, elem_t value, node_t *left, node_t *right);
+
 node_t *TreeNodeCreate(type_of_node type, elem_t value);
 tree_error_list TreeNodeLink(node_t *node, node_t *parent_node, side_t side);
 void TreeDestructor(tree_t *tree);
 void TreeNodeDestructor(node_t *node);
 
-void PrintTreePre(const tree_t *tree, const char *file_name);
-void PrintNodePre(const node_t *node, FILE *tree_file);
-//void PrintTreeIn(const tree_t *tree, const char *file_name);
-//void PrintNodeIn(const node_t *node, FILE *tree_file);
-// tree_error_list TreeFileOpen(tree_t *tree, const char *file_name);
-// node_t *TreeFileParsing(tree_t *tree, node_t *parent_node, side_t side, const char **str);
-//void SkipSpaces(const char **str);
-
-void TreeDump(tree_t *tree, const char *call_file, const char *call_func, size_t call_line);
-void GetTreePng(tree_t *tree, char *png_tree_filename);
-void CreateNodeDot(node_t *node, FILE *dump_file);
-void GetTreeHtml(tree_t *tree, const char *png_tree_filename, const char *call_file, const char *call_func, size_t call_line);
+void TreeDump(const tree_t *tree, const char *call_file, const char *call_func, size_t call_line);
+void GetTreePng(const tree_t *tree, char *png_tree_filename);
+void CreateNodeDot(const node_t *node, FILE *dump_file);
+void GetTreeHtml(const tree_t *tree, const char *png_tree_filename, const char *call_file, const char *call_func, size_t call_line);
 void TreeHtmlCreateHeader(FILE *dump_file);
 
-int GetCharOp(operations_t op);
+const char *GetSymOp(operations_t op);
+const char *GetWordOp(type_of_node type);
+node_t *TreeDeepCopy(node_t *node);
+bool TreeFindVar(const node_t *node);
+void TreeReplaceNodeWithChild(tree_t *tree, node_t *node, node_t *node_child);
+void TreeReplaceNodeWithNum(tree_t *tree, node_t *node, int num);
+bool TreeNodeComparison(node_t *node1, node_t *node2);
 
+node_t *TreeNewNode(type_of_node type, elem_t value, node_t *left, node_t *right){
 
-tree_error_list TreeNodeAdd(tree_t *tree, node_t *parent_node, side_t side, type_of_node type, elem_t value){
-    assert(tree != NULL);
-
-    if(tree->root == NULL){
-        node_t *new_node = TreeNodeCreate(type, value);
-        if(new_node == NULL){
-            return TREE_ERROR_F_TREE_NODE_CREATE;
-        }
-        tree->root = new_node;
-        return TREE_ERROR_NO_ERROR;
+    node_t *node = NULL;
+    switch(type){
+        case NUM:
+            node = TreeNodeCreate(NUM, value);
+            break;
+        case VAR:
+            node = TreeNodeCreate(VAR, value);
+            break;
+        case OP:
+            node = TreeNodeCreate(OP, value);
+            break;
+        case NODE_SEP:
+            node = TreeNodeCreate(NODE_SEP, value);
+            break;
+        case NODE_ASSIGN:
+            node = TreeNodeCreate(NODE_ASSIGN, value);
+            break;
+        default:
+            assert(0);
     }
 
-    assert(parent_node != NULL);
+    node->left = left;
+    if(left != NULL){
+        node->left->parent = node;
+    }    
 
-    node_t *new_node = TreeNodeCreate(type, value);
-    if(new_node == NULL){
-        return TREE_ERROR_F_TREE_NODE_CREATE;
-    }
-    if(TreeNodeLink(new_node, parent_node, side)){
-        return TREE_ERROR_F_TREE_NODE_LINK;
-    }
-    return TREE_ERROR_NO_ERROR;
+    node->right = right;
+    if(right != NULL){
+        node->right->parent = node;
+    }    
+
+    return node;
 }
 
 node_t *TreeNodeCreate(type_of_node type, elem_t value){
@@ -130,10 +147,16 @@ node_t *TreeNodeCreate(type_of_node type, elem_t value){
             node->value.int_value = value.int_value;
             break;
         case VAR:
-            node->value.char_value = value.char_value;
+            node->value.str_value = value.str_value;
             break;
         case OP:
             node->value.op_value = value.op_value;
+            break;
+        case NODE_SEP:
+            node->value = value;
+            break;
+        case NODE_ASSIGN:
+            node->value = value;
             break;
         default:
             assert(0);
@@ -149,15 +172,6 @@ node_t *TreeNodeCreate(type_of_node type, elem_t value){
 tree_error_list TreeNodeLink(node_t *node, node_t *parent_node, side_t side){
     assert(node != NULL);
     assert(parent_node != NULL);
-
-    if(side == LEFT && parent_node->left != NULL){
-        fprintf(stderr, "Left side is already taken\n");
-        return TREE_ERROR_LINK_RIGHT_IS_TAKEN;
-    }
-    if(side == RIGHT && parent_node->right != NULL){
-        fprintf(stderr, "Right side is already taken\n");
-        return TREE_ERROR_LINK_LEFT_IS_TAKEN;
-    }
 
     node->parent = parent_node;
 
@@ -228,7 +242,7 @@ void TreeNodeDestructor(node_t *node){
             node->value.int_value = 0;
             break;
         case VAR:
-            node->value.char_value = 0;
+            node->value.str_value = 0;
             break;
         case OP:
             node->value.op_value = OP_ERROR;
@@ -242,9 +256,136 @@ void TreeNodeDestructor(node_t *node){
     free(node);
 }
 
+node_t *TreeDeepCopy(node_t *node){
+    assert(node != NULL);
+
+    node_t *new_node = TreeNodeCreate(node->type, node->value);
+
+    if(node->left == NULL){
+        new_node->left = NULL;
+    }
+    else{
+        node_t *left_new_node = TreeDeepCopy(node->left);
+        TreeNodeLink(left_new_node, new_node, LEFT);
+    }
+
+    if(node->right == NULL){
+        new_node->right = NULL;
+    }
+    else{
+        node_t *right_new_node = TreeDeepCopy(node->right);
+        TreeNodeLink(right_new_node, new_node, RIGHT);
+    }
+    return new_node;
+}
+
+bool TreeFindVar(const node_t *node){
+    if(node == NULL){
+        return false;
+    }
+    if(node->type == VAR){
+        return true;
+    }
+
+    return (TreeFindVar(node->left) || TreeFindVar(node->right));
+}
+
+void TreeReplaceNodeWithChild(tree_t *tree, node_t *node, node_t *node_child){
+    assert(tree != NULL);
+    assert(node != NULL);
+    assert(node_child != NULL);
+    assert(node_child->parent == node);
+    
+    node_t *node_parent = node->parent;
+    node_t *node_old = node;
+    side_t child_side = GetSide(node_child);
+    if(child_side == LEFT){
+        TreeNodeDestructor(node->right);
+    }
+    else{
+        TreeNodeDestructor(node->left);
+    }
+
+    if(node_parent == NULL){
+        node = node_child;
+        tree->root = node;
+        node->parent = NULL;
+    }
+    else{
+        side_t side = GetSide(node);
+        node = node_child;
+        TreeNodeLink(node, node_parent, side);
+    }
+
+    node_old->left = NULL;
+    node_old->right = NULL;
+    TreeNodeDestructor(node_old);
+}
+
+void TreeReplaceNodeWithNum(tree_t *tree, node_t *node, int num){
+    assert(tree != NULL);
+    assert(node != NULL);
+    
+    node_t *new_node = TreeNewNode(NUM, (elem_t){.int_value = num}, NULL, NULL);
+    node_t *parent_node = node->parent;
+    if(parent_node == NULL){
+        tree->root = new_node;
+        new_node->parent = NULL;
+    }
+    else{
+        side_t side = GetSide(node);
+        TreeNodeLink(new_node, parent_node, side);
+    }
+    TreeNodeDestructor(node);
+}
+
+const char *GetSymOp(operations_t op){
+    switch(op){
+        case OP_ADD:    return "+"     ;
+        case OP_SUB:    return "-"     ;
+        case OP_MUL:    return "*"     ;
+        case OP_DIV:    return "/"     ;
+        case OP_POW:    return "^"     ;
+        default:  return "$"  ;
+    }
+}
+
+const char *GetWordOp(type_of_node type){
+    switch(type){
+        case NODE_SEP:
+            return "!sep";
+        case NODE_ASSIGN:
+            return "=";
+        default:
+            return "$";
+    }
+}
+
+bool TreeNodeComparison(node_t *node1, node_t *node2){
+    
+    if(node1 == NULL && node2 == NULL){
+        return true;
+    }
+    if(node1 == NULL || node2 == NULL){
+        return false;
+    }
+    if(node1->type != node2->type){
+        return false;
+    }
+    switch(node1->type){
+        case NUM:
+            if(node1->value.int_value != node2->value.int_value) return false;
+        case VAR:
+            if(node1->value.str_value != node2->value.str_value) return false;
+        case OP:
+            if(node1->value.op_value  != node2->value.op_value)  return false;
+    }
+    return TreeNodeComparison(node1->left, node2->left) && TreeNodeComparison(node1->right, node2->right);
+}
+
 //===================================================================DUMP=========================================================================
 
-void TreeDump(tree_t *tree, const char *call_file, const char *call_func, size_t call_line){
+void TreeDump(const tree_t *tree, const char *call_file, const char *call_func, size_t call_line){
     assert(tree != NULL);
     assert(call_file != NULL);
     assert(call_func != NULL);
@@ -256,7 +397,7 @@ void TreeDump(tree_t *tree, const char *call_file, const char *call_func, size_t
     GetTreeHtml(tree, png_tree_filename, call_file, call_func, call_line); 
 }
 
-void GetTreePng(tree_t *tree, char *png_tree_filename){
+void GetTreePng(const tree_t *tree, char *png_tree_filename){
     assert(tree != NULL);
     assert(png_tree_filename != NULL);
 
@@ -288,7 +429,7 @@ void GetTreePng(tree_t *tree, char *png_tree_filename){
     system(cmd);
 }
 
-void CreateNodeDot(node_t *node, FILE *dump_file){
+void CreateNodeDot(const node_t *node, FILE *dump_file){
     assert(node != NULL);
     assert(dump_file != NULL);
 
@@ -305,22 +446,27 @@ void CreateNodeDot(node_t *node, FILE *dump_file){
             break;
         case VAR:
             node_color = VAR_COL;
-            fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%c\"];\n",
-                    node, node_color, node->value.char_value);
+            fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%s\"];\n",
+                    node, node_color, node->value.str_value);
             break;
         case OP:
             node_color = OP_COL;
-            fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%c\"];\n",
-                    node, node_color, GetCharOp(node->value.op_value));
+            fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%s\"];\n",
+                    node, node_color, GetSymOp(node->value.op_value));
+            break;
+        case NODE_SEP:
+            node_color = SEP_COL;
+            fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%s\"];\n",
+                    node, node_color, GetWordOp(NODE_SEP));
+            break;
+        case NODE_ASSIGN:
+            node_color = ASSIGN_COL;
+            fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%s\"];\n",
+                    node, node_color, GetWordOp(NODE_ASSIGN));
             break;
         default:
             assert(0);
     }
-    // fprintf(dump_file, "\tnode%p[shape = Mrecord,"
-    //                     "style = filled,"
-    //                     "fillcolor = green,"
-    //                     "label = \" {%p | {value | %s} | {left | %p} | {right | %p} | {parent | %p} }\"];\n",
-    //                     node, node, node->value, node->left, node->right, node->parent);
 
     if(node->parent != NULL){
         fprintf(dump_file, "\tnode%p->node%p;\n", node->parent, node);
@@ -334,7 +480,7 @@ void CreateNodeDot(node_t *node, FILE *dump_file){
     }
 }
 
-void GetTreeHtml(tree_t *tree, const char *png_tree_filename, const char *call_file, const char *call_func, size_t call_line){
+void GetTreeHtml(const tree_t *tree, const char *png_tree_filename, const char *call_file, const char *call_func, size_t call_line){
     assert(tree != NULL);
     assert(png_tree_filename);
     assert(call_file != NULL);
@@ -371,16 +517,6 @@ void TreeHtmlCreateHeader(FILE *dump_file){
     fprintf(dump_file, "</head>\n\n");
     fprintf(dump_file, "<body style=\"background-color: %s;\">\n", BG_COL);
     fprintf(dump_file, "<pre>\n");
-}
-
-int GetCharOp(operations_t op){
-    switch(op){
-        case ADD: return '+';
-        case SUB: return '-';
-        case MUL: return '*';
-        case DIV: return '/';
-        default:  return '$';
-    }
 }
 
 #endif

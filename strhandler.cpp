@@ -21,7 +21,7 @@ enum strhandler_errorList{
     STRHANDLER_ERROR_FILEIN_READ,
     STRHANDLER_ERROR_ARRAY_MEMORY_ALLOCATION,
     STRHANDLER_ERROR_FILEOUT_OPEN,
-    STHANDLER_ERROR_OUTPUTBUFFER_OPENFILE,
+    STRHANDLER_ERROR_OUTPUTBUFFER_OPENFILE,
     STRHANDLER_ERROR_OUTPUTBUFFER_WRITE,
 };
 
@@ -446,7 +446,7 @@ strhandler_errorList OutputBuffer(strInfo_t *env){
 
     FILE *outText = fopen("output_buffer.txt", "w");
     if(outText == NULL){
-        return STHANDLER_ERROR_OUTPUTBUFFER_OPENFILE;
+        return STRHANDLER_ERROR_OUTPUTBUFFER_OPENFILE;
     }
 
     if(fwrite(env->buffer, sizeof(char), env->bufferSize, outText) <= 0){
