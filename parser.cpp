@@ -8,23 +8,31 @@
 
 
 
+
+
 /*
 
-GRAMMAR V6{
+GRAMMAR V7{
 
-    G6  ::= {OP;}'$'
-    OP  ::= A
-    A   ::= soldate(V)'='E
-    E   ::= T{['+''-']T}
-    T   ::= POW{['*''/']POW}
-    POW ::= P['^'P]
-    P   ::= '('E')'|V|N
-    V   ::= [A-Za-z_]{A-Za-z_0-9}
-    N   ::= {0-9}
+    G     ::= BLOCK'$'
+    BLOCK ::= '{' "mach!" {OP} "genug!" '}'
+    OP    ::= A|IF ';'
+
+    A     ::= "soldate" V ',' "rank" E
+    IF    ::= "wenn" '(' E ')' ':' "dann" BLOCK ["anders" BLOCK]
+
+    E     ::= T{['+''-']T}
+    T     ::= POW{['*''/']POW}
+    POW   ::= P['^'P]
+    P     ::= '('E')'|V|N
+    V     ::= [A-Za-z_]{A-Za-z_0-9}
+    N     ::= {0-9}
 
 }
 
 */
+
+
 
 
 
@@ -46,35 +54,32 @@ GRAMMAR V6{
 
 size_t OP_SIZE = 32;
 
-node_t *Parsing(const char *str);
+node_t *Parsing (node_t *tokens);
 
-node_t *GetG6   (const char *str, int *ptr);
-node_t *GetOP   (const char *str, int *ptr);
-node_t *GetA    (const char *str, int *ptr);
-node_t *GetE    (const char *str, int *ptr);
-node_t *GetT    (const char *str, int *ptr);
-node_t *GetPOW  (const char *str, int *ptr);
-node_t *GetP    (const char *str, int *ptr);
-node_t *GetN    (const char *str, int *ptr);
-node_t *GetV    (const char *str, int *ptr);
+node_t *GetG    (node_t *tokens, int *ptr);
+node_t *GetOP   (node_t *tokens, int *ptr);
+node_t *GetA    (node_t *tokens, int *ptr);
+node_t *GetE    (node_t *tokens, int *ptr);
+node_t *GetT    (node_t *tokens, int *ptr);
+node_t *GetPOW  (node_t *tokens, int *ptr);
+node_t *GetP    (node_t *tokens, int *ptr);
+node_t *GetN    (node_t *tokens, int *ptr);
+node_t *GetV    (node_t *tokens, int *ptr);
 
-void SyntaxError(const char *str, int ptr);
-
-void PrintSpaces(int number);
-
-
+void SyntaxError(node_t *tokens, int ptr);
+void PPrintSpaces(int number);
 
 //==============================================================FUNCTIONS=======================================================
 
-node_t *Parsing(const char *str){
-    assert(str != NULL);
+node_t *Parsing(node_t *tokens){
+    assert(tokens != NULL);
 
     int ptr = 0;
-    return GetG6(str, &ptr);
+    return GetG(str, &ptr);
 }
 
-node_t *GetG6(const char *str, int *ptr){
-    assert(str != NULL);
+node_t *GetG(node_t *tokens, int *ptr){
+    assert(tokens != NULL);
     assert(ptr != NULL);
 
     node_t *node_root = NULL;
@@ -95,11 +100,12 @@ node_t *GetG6(const char *str, int *ptr){
         node_t *node_sep = _SEP(node_res, NULL);
         if(node_root == NULL){
             node_root = node_sep;
-            node_curr = node_sep;
+            node_curr = node_root;
         }
         else{
             node_curr->right = node_sep;
-            node_curr = node_curr->right;
+            TreeNodeLink(node_sep, node_curr, RIGHT);
+            node_curr = node_curr->right;            
         }
     }
     if(str[*ptr] != '$'){
@@ -111,8 +117,8 @@ node_t *GetG6(const char *str, int *ptr){
     return node_root;
 }
 
-node_t *GetOP(const char *str, int *ptr){
-    assert(str != NULL);
+node_t *GetOP(node_t *tokens, int *ptr){
+    assert(tokens != NULL);
     assert(ptr != NULL);
 
     char op_name[OP_SIZE] = {};
@@ -140,8 +146,8 @@ node_t *GetOP(const char *str, int *ptr){
     return node_res;
 }
 
-node_t *GetA(const char *str, int *ptr){
-    assert(str != NULL);
+node_t *GetA(node_t *tokens, int *ptr){
+    assert(tokens != NULL);
     assert(ptr != NULL);
 
     if(str[*ptr] != '('){
@@ -177,8 +183,8 @@ node_t *GetA(const char *str, int *ptr){
     return node_assign;
 }
 
-node_t *GetE(const char *str, int *ptr){
-    assert(str != NULL);
+node_t *GetE(node_t *tokens, int *ptr){
+    assert(tokens != NULL);
     assert(ptr != NULL);
     assert(*ptr >= 0);
 
@@ -208,8 +214,8 @@ node_t *GetE(const char *str, int *ptr){
     return node_val1;
 }
 
-node_t *GetT(const char *str, int *ptr){
-    assert(str != NULL);
+node_t *GetT(node_t *tokens, int *ptr){
+    assert(tokens != NULL);
     assert(ptr != NULL);
     assert(*ptr >= 0);
 
@@ -239,8 +245,8 @@ node_t *GetT(const char *str, int *ptr){
     return node_val1;
 }
 
-node_t *GetPOW(const char *str, int *ptr){
-    assert(str != NULL);
+node_t *GetPOW(node_t *tokens, int *ptr){
+    assert(tokens != NULL);
     assert(ptr != NULL);
     assert(*ptr >= 0);
 
@@ -263,8 +269,8 @@ node_t *GetPOW(const char *str, int *ptr){
     return node_val1;
 }
 
-node_t *GetP(const char *str, int *ptr){
-    assert(str != NULL);
+node_t *GetP(node_t *tokens, int *ptr){
+    assert(tokens != NULL);
     assert(ptr != NULL);
     assert(*ptr >= 0);
 
@@ -288,8 +294,8 @@ node_t *GetP(const char *str, int *ptr){
     }
 }
 
-node_t *GetN(const char *str, int *ptr){
-    assert(str != NULL);
+node_t *GetN(node_t *tokens, int *ptr){
+    assert(tokens != NULL);
     assert(ptr != NULL);
     assert(*ptr >= 0);
 
@@ -301,8 +307,8 @@ node_t *GetN(const char *str, int *ptr){
     return _NUM(val);
 }
 
-node_t *GetV(const char *str, int *ptr){
-    assert(str != NULL);
+node_t *GetV(node_t *tokens, int *ptr){
+    assert(tokens != NULL);
     assert(ptr != NULL);
     assert(*ptr >= 0);
 
@@ -316,19 +322,19 @@ node_t *GetV(const char *str, int *ptr){
     return _VAR(var);
 }
 
-void SyntaxError(const char *str, int ptr){
-    assert(str != NULL);
+void SyntaxError(node_t *tokens, int ptr){
+    assert(tokens != NULL);
     assert(ptr != NULL);
 
     printf("SyntaxError:\n\n");
     printf("%s\n", str);
-    PrintSpaces(ptr);
+    PPrintSpaces(ptr);
     printf("^\n");
-    PrintSpaces(ptr);
+    PPrintSpaces(ptr);
     printf("|\n");    
 }
 
-void PrintSpaces(int number){
+void PPrintSpaces(int number){
     assert(number >= 0);
 
     for(int i = 0; i < number; i++){
