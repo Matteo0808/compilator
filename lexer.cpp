@@ -4,6 +4,7 @@
 #include <assert.h>
 #include "tree.cpp"
 #include "DSL.h"
+#include "common.cpp"
 
 
 enum char_type_t{
@@ -20,7 +21,7 @@ void LexicAnalisys(node_t *tokens, const char *str);
 node_t *LexerCreateTokens(size_t min_capacity);
 keyword_t GetKeyword(const char *keyword_name);
 void LexicalError(const char *str, int ptr);
-void LPrintSpaces(int number);
+void PrintSpaces(int number);
 
 void PrintTokenArray(node_t *tokens, size_t capacity);
 
@@ -31,7 +32,6 @@ void LexicAnalisys(node_t *tokens, const char *str){
     int tk_ptr = 0;    
 
     while(CC){
-        printf("*");
         char_type_t type = CHAR_TYPE_ERROR;
 
         if(isspace(CC)){
@@ -44,9 +44,16 @@ void LexicAnalisys(node_t *tokens, const char *str){
                 CC == '-' ||
                 CC == '*' ||
                 CC == '/' ||
+                CC == '!' ||
                 CC == '^' ||
                 CC == '$' ||
                 CC == ';' ||
+                CC == ':' ||
+                CC == ',' ||
+                CC == '{' ||
+                CC == '}' ||
+                CC == '<' ||
+                CC == '>' ||
                 CC == '(' ||
                 CC == ')'){
 
@@ -88,7 +95,6 @@ void LexicAnalisys(node_t *tokens, const char *str){
                     ptr++; 
                 }
                 name[len] = '\0';
-                printf("name = [%s]\n", name, CC);
                 keyword = GetKeyword(name);
                 if(keyword != keyword_error){
                     tokens[tk_ptr].type = KEYWORD;
@@ -121,43 +127,20 @@ node_t *LexerCreateTokens(size_t capacity){
 
 void LexicalError(const char *str, int ptr){
     assert(str != NULL);
-    assert(ptr != NULL);
+    assert(ptr >= 0);
 
     printf("SyntaxError:\n\n");
     printf("%s\n", str);
-    LPrintSpaces(ptr);
+    PrintSpaces(ptr);
     printf("^\n");
-    LPrintSpaces(ptr);
+    PrintSpaces(ptr);
     printf("|\n");    
 }
 
-void LPrintSpaces(int number){
+void PrintSpaces(int number){
     assert(number >= 0);
 
     for(int i = 0; i < number; i++){
         printf(" ");
-    }
-}
-
-void PrintTokenArray(node_t *tokens, size_t capacity){
-    assert(tokens != NULL);
-
-    for(size_t i = 0; i < capacity; i++){
-        switch(tokens[i].type){
-            case NUM:
-                printf("i = %llu; type = NUM, value = [%d]\n", i, tokens[i].value.int_value);
-                break;
-            case VAR:
-                printf("i = %llu; type = VAR, value = [%s]\n", i, tokens[i].value.str_value);
-                break;
-            case OPERATION:
-                printf("i = %llu; type = OPERATION, value = [%s]\n", i, GetSymOperation(tokens[i].value.operation_value));
-                break;
-            case KEYWORD:
-                printf("i = %llu; type = KEYWORD, value = [%s]\n", i, GetSymKeyword(tokens[i].value.key_value));
-                break;
-            default: assert(0);
-            
-        }
     }
 }

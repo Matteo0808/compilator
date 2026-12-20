@@ -1,0 +1,23 @@
+{
+    mach!
+
+    wenn(x+1)
+
+    dann(
+        mach!
+
+        soldate x, rang 1;
+        soldate y, rang 2;
+
+        genug!
+    )
+    anders(
+        mach!
+
+        soldate x, rang ist 3;
+
+        genug!
+    )
+
+    genug!
+}

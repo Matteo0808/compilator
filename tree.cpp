@@ -13,6 +13,7 @@ static size_t global_node_counter = 0;
 
 const char *const ERROR_COL  = "#ff0000";
 
+const char *const SYS_COL       = "#ffffff";
 const char *const KEY_COL       = "#1e00ff";
 const char *const OPERATOR_COL  = "#d900ff";
 const char *const OPERATION_COL = "#ffd000";
@@ -28,38 +29,55 @@ enum type_of_node{
     VAR        =  1,
     OPERATION  =  2,
     OPERATOR   =  3,
-    KEYWORD    =  4
+    KEYWORD    =  4,
+    SYSTEM     =  5
 };
 
 enum operators_t{
     OPERATOR_ERROR = -1,
-    OP_ASSIGN = 0,
-    OP_IF = 1,
+    OP_DECLARATION,
+    OP_ASSIGN,
+    OP_IF,
+    OP_THEN
 };
 
 enum operations_t{
     OPERATION_ERROR = -1,
     OP_HLT = 0,
     OP_SEP,
+    OP_COM,
+    OP_COL,
+    OP_EQU,
+    OP_EXC,
+    OP_OPR,
+    OP_CPR,
     OP_OBR,
     OP_CBR,
     OP_ADD,
     OP_SUB,
     OP_MUL,
     OP_DIV,
-    OP_POW    
+    OP_POW,
+    OP_ABV,
+    OP_BLW
 };
 
 enum keyword_t{
     keyword_error = -1,
     soldate = 0,
-    rang = 1,
-    wenn = 2,
-    dann = 3,
-    anders = 4,
-    solange = 5,
-    mach = 6,
-    genug = 7
+    rang,
+    ist,
+    wenn,
+    befehle,
+    anders,
+    solange,
+    mach,
+    genug
+};
+
+enum system_node_t{
+    SYS_NODE_ERROR = -1,
+    SYS_NODE_OP    =  0,
 };
 
 enum side_t{
@@ -74,6 +92,7 @@ union elem_t{
     operations_t operation_value;
     operators_t operator_value;
     keyword_t key_value;
+    system_node_t sys_value;
 };
 
 struct node_t{
@@ -136,6 +155,12 @@ node_t *TreeNewNode(type_of_node type, elem_t value, node_t *left, node_t *right
         case OPERATOR:
             node = TreeNodeCreate(OPERATOR, value);
             break;
+        case KEYWORD:
+            node = TreeNodeCreate(KEYWORD, value);
+            break;
+        case SYSTEM:
+            node = TreeNodeCreate(SYSTEM, value);
+            break;
         default:
             return NULL;
     }
@@ -177,6 +202,9 @@ node_t *TreeNodeCreate(type_of_node type, elem_t value){
             break;
         case KEYWORD:
             node->value.key_value = value.key_value;
+            break;
+        case SYSTEM:
+            node->value.sys_value = value.sys_value;
             break;
         default:
             return NULL;
@@ -269,6 +297,12 @@ void TreeNodeDestructor(node_t *node){
             break;
         case OPERATOR:
             node->value.operator_value = OPERATOR_ERROR;
+            break;
+        case KEYWORD:
+            node->value.key_value = keyword_error;
+            break;
+        case SYSTEM:
+            node->value.sys_value = SYS_NODE_ERROR;
             break;
         default:
             assert(0);
@@ -366,13 +400,21 @@ operations_t GetOperationSym(char c){
     switch(c){
         case '$':    return OP_HLT;
         case ';':    return OP_SEP;
-        case '(':    return OP_OBR;
-        case ')':    return OP_CBR;
+        case ',':    return OP_COM;
+        case ':':    return OP_COL;
+        case '!':    return OP_EXC;
+        case '=':    return OP_EQU;
+        case '{':    return OP_OBR;    
+        case '}':    return OP_CBR;
+        case '(':    return OP_OPR;
+        case ')':    return OP_CPR;
         case '+':    return OP_ADD;
         case '-':    return OP_SUB;
         case '*':    return OP_MUL;
         case '/':    return OP_DIV;
         case '^':    return OP_POW;
+        case '<':    return OP_BLW;
+        case '>':    return OP_ABV;
         default:     return OPERATION_ERROR;
     }
 }
@@ -380,13 +422,21 @@ const char *GetSymOperation(operations_t op){
     switch(op){
         case OP_HLT:    return "$";
         case OP_SEP:    return ";";
-        case OP_OBR:    return "(";
-        case OP_CBR:    return ")";
+        case OP_COM:    return ",";
+        case OP_COL:    return ":";
+        case OP_EXC:    return "!";
+        case OP_EQU:    return "=";
+        case OP_OPR:    return "(";
+        case OP_CPR:    return ")";
+        case OP_OBR:    return "{";
+        case OP_CBR:    return "}";
         case OP_ADD:    return "+";
         case OP_SUB:    return "-";
         case OP_MUL:    return "*";
         case OP_DIV:    return "/";
         case OP_POW:    return "^";
+        case OP_BLW:    return "<";
+        case OP_ABV:    return ">";
         default:        return NULL;
     }
 }
@@ -396,9 +446,22 @@ const char *GetSymOperator(operators_t op){
         case OP_ASSIGN:
             return "=";
         case OP_IF:
-            return "if";
+            return "wenn";
+        case OP_THEN:
+            return "befehle";
+        case OP_ELSE:
+            return "anders";
         default:
             return "$";
+    }
+}
+
+const char *GetSymSystem(system_node_t sys){
+    switch(sys){
+        case SYS_NODE_OP:
+            return "OP";
+        default:
+            return NULL;
     }
 }
 
@@ -411,11 +474,14 @@ keyword_t GetKeyword(const char *keyword_name){
     else if(strcmp(keyword_name, "rang") == 0){
         return rang;
     }
+    else if(strcmp(keyword_name, "ist") == 0){
+        return ist;
+    }
     else if(strcmp(keyword_name, "wenn") == 0){
         return wenn;
     }
-    else if(strcmp(keyword_name, "dann") == 0){
-        return dann;
+    else if(strcmp(keyword_name, "befehle") == 0){
+        return befehle;
     }
     else if(strcmp(keyword_name, "anders") == 0){
         return anders;
@@ -440,10 +506,12 @@ const char *GetSymKeyword(keyword_t key){
             return "soldate";
         case rang:
             return "rang";
+        case ist:
+            return "ist";
         case wenn:
             return "wenn";
-        case dann:
-            return "dann";
+        case befehle:
+            return "befehle";
         case anders:
             return "anders";
         case solange:
@@ -471,11 +539,16 @@ bool TreeNodeComparison(node_t *node1, node_t *node2){
         case NUM:
             if(node1->value.int_value != node2->value.int_value) return false;
         case VAR:
-            if(node1->value.str_value != node2->value.str_value) return false;
+            if(strcmp(node1->value.str_value, node2->value.str_value) != NULL) return false;
         case OPERATION:
             if(node1->value.operation_value != node2->value.operation_value) return false;
         case OPERATOR:
             if(node1->value.operator_value != node2->value.operator_value) return false;
+        case KEYWORD:
+            if(node1->value.key_value != node2->value.key_value) return false;
+        case SYSTEM:
+            if(node1->value.sys_value != node2->value.sys_value) return false;
+        default: break;
     }
     return TreeNodeComparison(node1->left, node2->left) && TreeNodeComparison(node1->right, node2->right);
 }
@@ -526,51 +599,61 @@ void GetTreePng(const tree_t *tree, char *png_tree_filename){
     system(cmd);
 }
 
-    void CreateNodeDot(const node_t *node, FILE *dump_file){
-        assert(node != NULL);
-        assert(dump_file != NULL);
+void CreateNodeDot(const node_t *node, FILE *dump_file){
+    assert(node != NULL);
+    assert(dump_file != NULL);
 
-        const char *node_color = NULL; 
+    const char *node_color = NULL; 
 
-        printf("type = %d\n", node->type);
-        printf("parent = [%p]\n", node->parent);
+    printf("type = %d\n", node->type);
+    printf("parent = [%p]\n", node->parent);
 
-        switch(node->type){
-            case NUM:
-                node_color = NUM_COL;
-                fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%d\"];\n",
-                        node, node_color, node->value.int_value);
-                break;
-            case VAR:
-                node_color = VAR_COL;
-                fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%s\"];\n",
-                        node, node_color, node->value.str_value);
-                break;
-            case OPERATION:
-                node_color = OPERATION_COL;
-                fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%s\"];\n",
-                        node, node_color, GetSymOperation(node->value.operation_value));
-                break;
-            case OPERATOR:
-                node_color = OPERATOR_COL;
-                fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%s\"];\n",
-                        node, node_color, GetSymOperator(node->value.operator_value));
-                break;
-            default:
-                assert(0);
-        }
-
-        if(node->parent != NULL){
-            fprintf(dump_file, "\tnode%p->node%p;\n", node->parent, node);
-        }
-
-        if(node->left != NULL){
-            CreateNodeDot(node->left, dump_file);
-        }
-        if(node->right != NULL){
-            CreateNodeDot(node->right, dump_file);
-        }
+    switch(node->type){
+        case NUM:
+            node_color = NUM_COL;
+            fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%d\"];\n",
+                    node, node_color, node->value.int_value);
+            break;
+        case VAR:
+            node_color = VAR_COL;
+            fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%s\"];\n",
+                    node, node_color, node->value.str_value);
+            break;
+        case OPERATION:
+            node_color = OPERATION_COL;
+            fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%s\"];\n",
+                    node, node_color, GetSymOperation(node->value.operation_value));
+            break;
+        case OPERATOR:
+            node_color = OPERATOR_COL;
+            fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%s\"];\n",
+                    node, node_color, GetSymOperator(node->value.operator_value));
+            break;
+        case KEYWORD:
+            node_color = KEY_COL;
+            fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%s\"];\n",
+                    node, node_color, GetSymKeyword(node->value.key_value));
+            break;
+        case SYSTEM:
+            node_color = SYS_COL;
+            fprintf(dump_file, "\tnode%p[shape = circle, style = filled, fillcolor = \"%s\", label = \"%s\"];\n",
+                    node, node_color, GetSymSystem(node->value.sys_value));
+            break;
+        default:
+            assert(0);
     }
+
+    if(node->parent != NULL){
+        fprintf(dump_file, "\tnode%p->node%p;\n", node->parent, node);
+    }
+
+    if(node->left != NULL){
+        CreateNodeDot(node->left, dump_file);
+    }
+    if(node->right != NULL){
+        CreateNodeDot(node->right, dump_file);
+    }
+}
 
 void GetTreeHtml(const tree_t *tree, const char *png_tree_filename, const char *call_file, const char *call_func, size_t call_line){
     assert(tree != NULL);

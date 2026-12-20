@@ -1,0 +1,74 @@
+{
+    mach!
+
+    soldate a,      rang 0;
+    soldate b,      rang 0;
+    soldate c,      rang 0;
+    soldate d,      rang 0;
+    soldate number, rang 0;
+    soldate x1,     rang 0;
+    soldate x2,     rang 0;
+
+    wenn(a):
+    befehle{
+        mach!
+
+        rang d ist (b^2 - 4 * a * c);
+        wenn(d < 0):
+        befehle{
+            mach!
+
+            rang number ist 0;
+
+            genug!
+        }
+        anders befehle{
+            mach!
+
+            rang x1 ist (((0 - 1) * b) / (2 * a));
+            rang number ist 1;  
+
+            genug!
+        }
+        anders{
+            mach!
+
+            rang number ist 2;
+            rang d ist d^(1 / 2);
+            rang x1 ist ((0 - 1) * b + d) / (2 * a); 
+            rang x2 ist ((0 - 1) * b - d) / (2 * a);
+
+
+            genug!
+        }       
+
+        genug!
+    };
+
+    wenn(b):
+    befehle{
+        mach!
+
+        rang x1 ist (((0 - 1) * c) / b);
+        rang number ist 1;    
+
+        genug!
+    };
+    wenn(c):
+    befehle{
+        mach!
+
+        rang number ist 0;
+
+        genug!
+    }
+    anders{
+        mach!
+
+        rang number ist -1;
+
+        genug!
+    }
+
+    genug!
+}$
