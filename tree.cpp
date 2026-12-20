@@ -4,13 +4,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <assert.h>
+#include <ctype.h>
 #include "strhandler.cpp"
-
+#include "DSL.h"
 #define place __FILE__, __FUNCTION__, __LINE__ 
 #define TREE_DUMP(tree) TreeDump(tree, place)
-
-
-tree_t AST = {};
 
 
 static size_t global_node_counter = 0;
@@ -38,15 +36,20 @@ enum type_of_node{
 
 enum operators_t{
     OPERATOR_ERROR = -1,
+    OP_IN,
+    OP_OUT,
     OP_DECLARATION,
     OP_ASSIGN,
     OP_IF,
-    OP_THEN
+    OP_THEN,
+    OP_WHILE
 };
 
 enum operations_t{
     OPERATION_ERROR = -1,
     OP_HLT = 0,
+    OP_IN_SYM,
+    OP_OUT_SYM,
     OP_SEP,
     OP_COM,
     OP_COL,
@@ -61,6 +64,7 @@ enum operations_t{
     OP_MUL,
     OP_DIV,
     OP_POW,
+    OP_SQRT,
     OP_ABV,
     OP_BLW
 };
@@ -136,11 +140,24 @@ void TreeHtmlCreateHeader(FILE *dump_file);
 
 const char *GetSymOperation(operations_t op);
 const char *GetSymOperator(operators_t op);
+const char *GetSymSystem(system_node_t sys);
+operations_t GetOperationSym(char c);
+operators_t GetOperatorSym(const char *op);
+system_node_t GetSystemSym(const char *sys);
+
 node_t *TreeDeepCopy(node_t *node);
 bool TreeFindVar(const node_t *node);
 void TreeReplaceNodeWithChild(tree_t *tree, node_t *node, node_t *node_child);
 void TreeReplaceNodeWithNum(tree_t *tree, node_t *node, int num);
 bool TreeNodeComparison(node_t *node1, node_t *node2);
+
+bool TreeSaveToFile(const tree_t *tree, const char *filename);
+void SaveNodeToFile(const node_t *node, FILE *file, int depth);
+
+void PrintSpaces(FILE *file, int number);
+void SkipSpaces(const char *buffer, int *ptr);
+void GetWord(const char *buffer, int *ptr, char *out, size_t max_len);
+bool GetStringBetweenQuotes(const char *buffer, int *ptr, char *out, size_t max_len);
 
 node_t *TreeNewNode(type_of_node type, elem_t value, node_t *left, node_t *right){
 
@@ -343,10 +360,9 @@ bool TreeFindVar(const node_t *node){
     if(node == NULL){
         return false;
     }
-    if(node->type == VAR){
+    if(node->type == VAR || node->type == OPERATOR || node->type == SYSTEM){
         return true;
     }
-
     return (TreeFindVar(node->left) || TreeFindVar(node->right));
 }
 
@@ -402,6 +418,9 @@ void TreeReplaceNodeWithNum(tree_t *tree, node_t *node, int num){
 operations_t GetOperationSym(char c){
     switch(c){
         case '$':    return OP_HLT;
+        case '#':    return OP_IN_SYM;
+        case '%':    return OP_OUT_SYM;
+        case '@':    return OP_SQRT;
         case ';':    return OP_SEP;
         case ',':    return OP_COM;
         case ':':    return OP_COL;
@@ -423,37 +442,77 @@ operations_t GetOperationSym(char c){
 }
 const char *GetSymOperation(operations_t op){
     switch(op){
-        case OP_HLT:    return "$";
-        case OP_SEP:    return ";";
-        case OP_COM:    return ",";
-        case OP_COL:    return ":";
-        case OP_EXC:    return "!";
-        case OP_EQU:    return "=";
-        case OP_OPR:    return "(";
-        case OP_CPR:    return ")";
-        case OP_OBR:    return "{";
-        case OP_CBR:    return "}";
-        case OP_ADD:    return "+";
-        case OP_SUB:    return "-";
-        case OP_MUL:    return "*";
-        case OP_DIV:    return "/";
-        case OP_POW:    return "^";
-        case OP_BLW:    return "<";
-        case OP_ABV:    return ">";
-        default:        return NULL;
+        case OP_HLT:      return "$";
+        case OP_IN_SYM:   return "#";
+        case OP_OUT_SYM:  return "%";
+        case OP_SQRT:      return "@";
+        case OP_SEP:      return ";";
+        case OP_COM:      return ",";
+        case OP_COL:      return ":";
+        case OP_EXC:      return "!";
+        case OP_EQU:      return "=";
+        case OP_OPR:      return "(";
+        case OP_CPR:      return ")";
+        case OP_OBR:      return "{";
+        case OP_CBR:      return "}";
+        case OP_ADD:      return "+";
+        case OP_SUB:      return "-";
+        case OP_MUL:      return "*";
+        case OP_DIV:      return "/";
+        case OP_POW:      return "^";
+        case OP_BLW:      return "<";
+        case OP_ABV:      return ">";
+        default:          return NULL;
+    }
+}
+
+operators_t GetOperatorSym(const char *op){
+    assert(op != NULL);
+    
+    if(strcmp(op, "soldate") == 0){
+        return OP_DECLARATION;
+    }
+    else if(strcmp(op, "ist") == 0){
+        return OP_ASSIGN;
+    }
+    else if(strcmp(op, "wenn") == 0){
+        return OP_IF;
+    }
+    else if(strcmp(op, "befehle") == 0){
+        return OP_THEN;
+    }
+    else if(strcmp(op, "#") == 0){
+        return OP_IN;
+    }
+    else if(strcmp(op, "%") == 0){
+        return OP_OUT;
+    }
+    else if(strcmp(op, "solange") == 0){
+        return OP_WHILE;
+    }
+    else{
+        return OPERATOR_ERROR;
     }
 }
 
 const char *GetSymOperator(operators_t op){
     switch(op){
+        case OP_IN:
+            return "#";
+        case OP_OUT:
+            return "%";
+        case OP_SQRT:
+            return "@";
         case OP_ASSIGN:
-            return "=";
+            return "ist";
         case OP_DECLARATION:
-            return "=";
+            return "soldate";
         case OP_IF:
             return "wenn";
         case OP_THEN:
             return "befehle";
+        case OP_WHILE:
+            return "solange";
         default:
             return "$";
     }
@@ -465,6 +524,17 @@ const char *GetSymSystem(system_node_t sys){
             return "OP";
         default:
             return NULL;
+    }
+}
+
+system_node_t GetSystemSym(const char *sys){
+    assert(sys != NULL);
+
+    if(strcmp(sys, "OP") == 0){
+        return SYS_NODE_OP;
+    }
+    else{
+        return SYS_NODE_ERROR;
     }
 }
 
@@ -541,16 +611,22 @@ bool TreeNodeComparison(node_t *node1, node_t *node2){
     switch(node1->type){
         case NUM:
             if(node1->value.int_value != node2->value.int_value) return false;
+            break;
         case VAR:
-            if(strcmp(node1->value.str_value, node2->value.str_value) != NULL) return false;
+            if(strcmp(node1->value.str_value, node2->value.str_value) != 0) return false;
+            break;
         case OPERATION:
             if(node1->value.operation_value != node2->value.operation_value) return false;
+            break;
         case OPERATOR:
             if(node1->value.operator_value != node2->value.operator_value) return false;
+            break;
         case KEYWORD:
             if(node1->value.key_value != node2->value.key_value) return false;
+            break;
         case SYSTEM:
             if(node1->value.sys_value != node2->value.sys_value) return false;
+            break;
         default: break;
     }
     return TreeNodeComparison(node1->left, node2->left) && TreeNodeComparison(node1->right, node2->right);
@@ -697,4 +773,193 @@ void TreeHtmlCreateHeader(FILE *dump_file){
     fprintf(dump_file, "<pre>\n");
 }
 
+bool TreeSaveToFile(const tree_t *tree, const char *filename){
+    assert(tree != NULL);
+    assert(filename != NULL);
+
+    FILE *file = fopen(filename, "w");
+    if (file == NULL) {
+        printf("Error in tree save: cannot open file\n");
+        return false;
+    }
+
+    SaveNodeToFile(tree->root, file, 0);
+    fprintf(file, "\n");
+
+    fclose(file);
+    return true;
+}
+
+void SaveNodeToFile(const node_t *node, FILE *file, int depth){
+    assert(file != NULL);
+
+    if(node == NULL){
+        fprintf(file, "()");
+        return;
+    }
+
+    fprintf(file, "\n");
+    PrintSpaces(file, depth * 4);
+    fprintf(file, "( ");
+
+    switch(node->type){
+        case NUM:
+            fprintf(file, "NUM %d ", node->value.int_value);
+            break;
+        case VAR:
+            fprintf(file, "VAR \"%s\" ", node->value.str_value);
+            break;
+        case OPERATION:
+            fprintf(file, "OPERATION \"%s\" ", GetSymOperation(node->value.operation_value));
+            break;
+        case OPERATOR:
+            fprintf(file, "OPERATOR \"%s\" ", GetSymOperator(node->value.operator_value));
+            break;
+        case KEYWORD:
+            fprintf(file, "KEYWORD \"%s\" ", GetSymKeyword(node->value.key_value));
+            break;
+        case SYSTEM:
+            fprintf(file, "SYSTEM \"%s\" ", GetSymSystem(node->value.sys_value));
+            break;
+        default:
+            printf("Tree save error invalid node type\n");
+            return;
+    }
+
+    SaveNodeToFile(node->left, file, depth + 1);
+    fprintf(file, " ");
+    SaveNodeToFile(node->right, file, depth + 1);
+
+    fprintf(file, " )");
+}
+
+node_t *LoadNodeFromBuffer(const char *buffer, int *ptr){
+    assert(buffer != NULL);
+    assert(ptr != NULL);
+
+    SkipSpaces(buffer, ptr);
+
+    if(buffer[*ptr] != '('){
+        printf("Error in tree loading: there isn't any \"(\"");
+        return NULL;
+    }
+    (*ptr)++;
+
+    SkipSpaces(buffer, ptr);
+    if(buffer[*ptr] == ')'){
+        (*ptr)++;
+        return NULL;
+    }
+
+    char str[128] = {};
+    GetWord(buffer, ptr, str, sizeof(str));
+
+    node_t *node = NULL;
+
+    if(strcmp(str, "NUM") == 0){
+        SkipSpaces(buffer, ptr);
+        int val = 0;
+        int offset = 0;
+        if (sscanf(buffer + *ptr, "%d%n", &val, &offset) != 1){
+            return NULL;
+        }
+        *ptr += offset;
+        node = _NUM(val);
+    }
+    else{
+        char val_str[128] = {};
+        if (GetStringBetweenQuotes(buffer, ptr, val_str, sizeof(val_str)) == 0){
+            return NULL;
+        }
+
+        if(strcmp(str, "VAR") == 0){
+            node = _VAR(strdup(val_str));
+        }
+        else if(strcmp(str, "OPERATION") == 0){
+            node = _OP(GetOperationSym(*val_str));
+        }
+        else if(strcmp(str, "OPERATOR") == 0){
+            node = TreeNewNode(OPERATOR, (elem_t){.operator_value = GetOperatorSym(val_str)}, NULL, NULL);
+        }
+        else if(strcmp(str, "KEYWORD") == 0){
+            node = TreeNewNode(KEYWORD, (elem_t){.key_value = GetKeyword(val_str)}, NULL, NULL);
+        }
+        else if(strcmp(str, "SYSTEM") == 0){
+            node = _SYS(GetSystemSym(val_str));
+        }
+        else {
+            fprintf(stderr, "TreeLoadError: unknown node type '%s'\n", str);
+            return NULL;
+        }
+    }
+
+    node_t *left  = LoadNodeFromBuffer(buffer, ptr);
+    node_t *right = LoadNodeFromBuffer(buffer, ptr);
+
+    if (left != NULL)  TreeNodeLink(left, node, LEFT);
+    if (right != NULL) TreeNodeLink(right, node, RIGHT);
+
+    SkipSpaces(buffer, ptr);
+    if (buffer[*ptr] != ')') {
+        fprintf(stderr, "TreeLoadError: expected ')' at ptr %zu\n", *ptr);
+        TreeNodeDestructor(node);
+        return NULL;
+    }
+    (*ptr)++;
+
+    return node;
+}
+
+void SkipSpaces(const char *buffer, int *ptr){
+    while ((buffer[*ptr] != '\0') && (isspace(buffer[*ptr]))){
+        (*ptr)++;
+    }
+}
+
+void GetWord(const char *buffer, int *ptr, char *out, size_t max_len){
+    SkipSpaces(buffer, ptr);
+
+    size_t i = 0;
+    while((buffer[*ptr] != '\0') && (!isspace(buffer[*ptr])) &&
+          (buffer[*ptr] != '(') && (buffer[*ptr] != ')') && (i < (max_len - 1))){
+        out[i] = buffer[(*ptr)];
+        i++;
+        (*ptr)++;
+    }
+    out[i] = '\0';
+}
+
+bool GetStringBetweenQuotes(const char *buffer, int *ptr, char *out, size_t max_len){
+    assert(buffer != NULL);
+    assert(ptr != NULL);
+
+    SkipSpaces(buffer, ptr);
+    if(buffer[*ptr] != '"'){
+        return false;
+    }
+    (*ptr)++;
+
+    int i = 0;
+    while((buffer[*ptr] != '\0') && (buffer[*ptr] != '"') && (i < (max_len - 1))){
+        out[i] = buffer[(*ptr)];
+        i++;
+        (*ptr)++;
+    }
+    out[i] = '\0';
+
+    if(buffer[*ptr] != '"'){
+        return false;
+    }
+    (*ptr)++;
+    return true;
+}
+
+void PrintSpaces(FILE *file, int number){
+    assert(file != NULL);
+    assert(number >= 0);
+
+    for(int i = 0; i < number; i++){
+        fprintf(file, " ");
+    }
+}
 #endif

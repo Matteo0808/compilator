@@ -1,9 +1,6 @@
 #ifndef COMMON_H
 #define COMMON_H
 
-
-
-
 #include "tree.cpp"
 
 void PrintTokenArray(node_t *tokens, size_t capacity){

@@ -16,17 +16,21 @@ GRAMMAR V7{
 
     G     ::= BLOCK'$'
     BLOCK ::= '{' "mach" '!' {OP} "genug" '!' '}'
-    OP    ::= D|A|IF ';'
+    OP    ::= D|A|IF|IN|OUT|WHILE ';'
 
     D     ::= "soldate" V ',' "rang" E
     A     ::= "rang" V "ist" E
     IF    ::= "wenn" '(' CMP ')' ':' "befehle" BLOCK {"anders" IF} ["anders" BLOCK]
+    IN    ::= '#' V
+    OUT   ::= '%' E
+    WHILE ::= "solange" '(' CMP ')' ':' "befehle" BLOCK
 
     CMP   ::= E ['<'|'>'|'!'|'=' E]
     E     ::= T{['+''-']T}
     T     ::= POW{['*''/']POW}
     POW   ::= P['^'P]
-    P     ::= '('CMP')'|V|N
+    P     ::= '('CMP')'|SQRT|V|N
+    SQRT  ::= '@' P
     V     ::= [A-Za-z_]{A-Za-z_0-9}
     N     ::= {0-9}
 
@@ -52,11 +56,9 @@ GRAMMAR V7{
 #include <stdlib.h>
 #include <assert.h>
 
-#include "DSL.h"
-#include "common.cpp"
-#include "namespace.cpp"
-
-extern nametable_t nametable;
+#include "../DSL.h"
+#include "../common.cpp"
+#include "../namespace.cpp"
 
 size_t OP_SIZE = 32;
 
@@ -65,7 +67,10 @@ node_t *SyntaxAnalisys (node_t *tokens);
 node_t *GetG    (node_t *tokens, int *ptr);
 node_t *GetBLOCK(node_t *tokens, int *ptr);
 node_t *GetOP   (node_t *tokens, int *ptr);
+node_t *GetIN   (node_t *tokens, int *ptr);
+node_t *GetOUT  (node_t *tokens, int *ptr);
 node_t *GetIF   (node_t *tokens, int *ptr);
+node_t *GetWHILE(node_t *tokens, int *ptr);
 node_t *GetD    (node_t *tokens, int *ptr);
 node_t *GetA    (node_t *tokens, int *ptr);
 node_t *GetCMP  (node_t *tokens, int *ptr);
@@ -172,11 +177,20 @@ node_t *GetOP(node_t *tokens, int *ptr){
     if(KEY_WENN){
         node_res = GetIF(tokens, ptr);
     }
+    else if(KEY_SOLANGE){
+        node_res = GetWHILE(tokens, ptr);
+    }
     else if(KEY_SOLDATE){
         node_res = GetD(tokens, ptr);
     }
     else if(KEY_RANG){
         node_res = GetA(tokens, ptr);
+    }
+    else if(ISIN_SYM){
+        node_res = GetIN(tokens, ptr);
+    }
+    else if(ISOUT_SYM){
+        node_res = GetOUT(tokens, ptr);
     }
     else{
         node_res = NULL;
@@ -189,9 +203,52 @@ node_t *GetOP(node_t *tokens, int *ptr){
     return node_res;
 }
 
+node_t *GetIN(node_t *tokens, int *ptr){
+    assert(tokens != NULL);
+    assert(ptr != NULL);
+    assert(*ptr >= 0);
+
+    if(!ISIN_SYM){
+        return NULL;
+    }
+    (*ptr)++;
+
+    node_t *node_var = GetV(tokens, ptr);
+    if(node_var == NULL){
+        return NULL;
+    }
+
+    node_t *node_in = _IN();
+    TreeNodeLink(node_var, node_in, LEFT);
+
+    return node_in;
+}
+
+node_t *GetOUT(node_t *tokens, int *ptr){
+    assert(tokens != NULL);
+    assert(ptr != NULL);
+    assert(*ptr >= 0);
+
+    if(!ISOUT_SYM){
+        return NULL;
+    }
+    (*ptr)++;
+
+    node_t *node_var = GetV(tokens, ptr);
+    if(node_var == NULL){
+        return NULL;
+    }
+
+    node_t *node_out = _OUT();
+    TreeNodeLink(node_var, node_out, LEFT);
+
+    return node_out;
+}
+
 node_t *GetIF(node_t *tokens, int *ptr){
     assert(tokens != NULL);
     assert(ptr != NULL);
+    assert(*ptr >= 0);
 
     if(!KEY_WENN){
         return NULL;
@@ -260,6 +317,54 @@ node_t *GetIF(node_t *tokens, int *ptr){
     return node_if;
 }
 
+node_t *GetWHILE(node_t *tokens, int *ptr){
+    assert(tokens != NULL);
+    assert(ptr != NULL);
+    assert(*ptr >= 0);
+
+    if(!KEY_SOLANGE){
+        return NULL;
+    }
+    (*ptr)++;
+    if(!ISOPR){
+        return NULL;
+    }
+    (*ptr)++;
+
+    node_t *node_cond = GetCMP(tokens, ptr);
+    if(node_cond == NULL){
+        return NULL;
+    }
+
+    if(!ISCPR){
+        TreeNodeDestructor(node_cond);
+        return NULL;
+    }
+    (*ptr)++;
+    if(!ISCOL){
+        TreeNodeDestructor(node_cond);
+        return NULL;
+    }
+    (*ptr)++;
+    if(!KEY_BEFEHLE){
+        TreeNodeDestructor(node_cond);
+        return NULL;
+    }
+    (*ptr)++;
+
+    node_t *node_block = GetBLOCK(tokens, ptr);
+    if(node_block == NULL){
+        TreeNodeDestructor(node_cond);
+        return NULL;
+    }
+
+    node_t *node_while = _WHILE();
+    TreeNodeLink(node_cond,  node_while, LEFT);
+    TreeNodeLink(node_block, node_while, RIGHT);
+
+    return node_while;
+}
+
 node_t *GetD(node_t *tokens, int *ptr){
     assert(tokens != NULL);
     assert(ptr != NULL);
@@ -270,14 +375,15 @@ node_t *GetD(node_t *tokens, int *ptr){
     }
     (*ptr)++;
 
-    node_t *node_var = GetV(tokens, ptr);
-    if(node_var == NULL){
+    if(!ISVAR){
         return NULL;
     }
-    const char *var_name = node_var->value.str_value;
-    if(NameTableAdd(&nametable, var_name) == -1){
+    const char *var_name = tokens[*ptr].value.str_value;
+    if(NameTableAdd(&global_nametable, var_name) == -1){
         return NULL;
     }
+    node_t *node_var = _VAR(var_name);
+    (*ptr)++;
 
     if(!ISCOM){
         return NULL;
@@ -450,6 +556,17 @@ node_t *GetP(node_t *tokens, int *ptr){
     assert(ptr != NULL);
     assert(*ptr >= 0);
 
+    if(ISSQRT){
+        (*ptr)++;
+        node_t *node_val = GetP(tokens, ptr);
+        if(node_val == NULL){
+            return NULL;
+        }
+        node_t *node_op = _OP(OP_SQRT);
+        TreeNodeLink(node_val, node_op, LEFT);
+        return node_op;
+    }
+
     if(ISOPR){
         (*ptr)++;
         node_t *node_val = GetCMP(tokens, ptr);
@@ -486,6 +603,10 @@ node_t *GetV(node_t *tokens, int *ptr){
     assert(*ptr >= 0);
 
     const char *var = tokens[*ptr].value.str_value;
+    if(NameTableFind(&global_nametable, var) == -1){
+        printf("SemanticError, var \"%s\" is not declared!\n", var);
+        return NULL;
+    }
     (*ptr)++;
 
     return _VAR(var);

@@ -1,3 +1,7 @@
+#ifndef STRHANDLER_H
+#define STRHANDLER_H
+
+
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -109,11 +113,6 @@ strhandler_errorList TextProcessingAsm(strInfo_t *env, const char *fileInName){
     if(err){
         return err;
     }
-
-    // err = OutputBuffer(env);
-    // if(err){
-    //     return err;
-    // }
 
     STRHANDLER_DEBUG(printf("text_debug2\n");)
 
@@ -484,3 +483,5 @@ void StrDump(strInfo_t *env){
     fclose(fileDump);
 
 }
+
+#endif

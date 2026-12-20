@@ -2,10 +2,10 @@
 #include <stdlib.h>
 #include <ctype.h>
 #include <assert.h>
-#include "tree.cpp"
-#include "DSL.h"
-#include "common.cpp"
-#include "namespace.cpp"
+#include "../tree.cpp"
+#include "../DSL.h"
+#include "../common.cpp"
+#include "../namespace.cpp"
 
 
 enum char_type_t{
@@ -20,10 +20,9 @@ enum char_type_t{
 
 void LexicAnalisys(node_t *tokens, const char *str);
 node_t *LexerCreateTokens(size_t min_capacity);
+void LexerDestroyTokens(node_t *tokens);
 keyword_t GetKeyword(const char *keyword_name);
 void LexicalError(const char *str, int ptr);
-void PrintSpaces(int number);
-
 void PrintTokenArray(node_t *tokens, size_t capacity);
 
 void LexicAnalisys(node_t *tokens, const char *str){
@@ -45,6 +44,9 @@ void LexicAnalisys(node_t *tokens, const char *str){
                 CC == '-' ||
                 CC == '*' ||
                 CC == '/' ||
+                CC == '#' ||
+                CC == '%' ||
+                CC == '@' ||
                 CC == '!' ||
                 CC == '^' ||
                 CC == '=' ||
@@ -127,22 +129,18 @@ node_t *LexerCreateTokens(size_t capacity){
     return node_array;
 }
 
+
+void LexerDestroyTokens(node_t *tokens){
+    free(tokens);
+}
 void LexicalError(const char *str, int ptr){
     assert(str != NULL);
     assert(ptr >= 0);
 
     printf("SyntaxError:\n\n");
     printf("%s\n", str);
-    PrintSpaces(ptr);
+    PrintSpaces(stdout, ptr);
     printf("^\n");
-    PrintSpaces(ptr);
+    PrintSpaces(stdout, ptr);
     printf("|\n");    
-}
-
-void PrintSpaces(int number){
-    assert(number >= 0);
-
-    for(int i = 0; i < number; i++){
-        printf(" ");
-    }
 }
