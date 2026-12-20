@@ -5,6 +5,7 @@
 #include "tree.cpp"
 #include "DSL.h"
 #include "common.cpp"
+#include "namespace.cpp"
 
 
 enum char_type_t{
@@ -46,6 +47,7 @@ void LexicAnalisys(node_t *tokens, const char *str){
                 CC == '/' ||
                 CC == '!' ||
                 CC == '^' ||
+                CC == '=' ||
                 CC == '$' ||
                 CC == ';' ||
                 CC == ':' ||

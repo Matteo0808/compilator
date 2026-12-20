@@ -5,8 +5,11 @@
 #include "lexer.cpp"
 #include "parser.cpp"
 
-const size_t MIN_TOKENS_SIZE = 256;
-const size_t MAX_CODE_SIZE = 1024;
+extern nametable_t nametable;
+extern tree_t AST;
+
+const size_t MIN_TOKENS_SIZE = 1024;
+const size_t MAX_CODE_SIZE = 8192;
 
 bool GetCodeBuffer(const char *input_file, char *buffer);
 size_t GetTokensLen(const node_t *tokens);
@@ -28,7 +31,7 @@ int main(){
     size_t tokens_len = GetTokensLen(tokens);
     PrintTokenArray(tokens, tokens_len);
 
-    tree_t AST = {};
+    
 
     AST.root = SyntaxAnalisys(tokens);
 

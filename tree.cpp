@@ -9,10 +9,13 @@
 #define place __FILE__, __FUNCTION__, __LINE__ 
 #define TREE_DUMP(tree) TreeDump(tree, place)
 
+
+tree_t AST = {};
+
+
 static size_t global_node_counter = 0;
 
 const char *const ERROR_COL  = "#ff0000";
-
 const char *const SYS_COL       = "#ffffff";
 const char *const KEY_COL       = "#1e00ff";
 const char *const OPERATOR_COL  = "#d900ff";
@@ -445,12 +448,12 @@ const char *GetSymOperator(operators_t op){
     switch(op){
         case OP_ASSIGN:
             return "=";
+        case OP_DECLARATION:
+            return "=";
         case OP_IF:
             return "wenn";
         case OP_THEN:
             return "befehle";
-        case OP_ELSE:
-            return "anders";
         default:
             return "$";
     }

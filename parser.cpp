@@ -22,7 +22,7 @@ GRAMMAR V7{
     A     ::= "rang" V "ist" E
     IF    ::= "wenn" '(' CMP ')' ':' "befehle" BLOCK {"anders" IF} ["anders" BLOCK]
 
-    CMP   ::= E ['<'|'>'|'!' E]
+    CMP   ::= E ['<'|'>'|'!'|'=' E]
     E     ::= T{['+''-']T}
     T     ::= POW{['*''/']POW}
     POW   ::= P['^'P]
@@ -54,6 +54,9 @@ GRAMMAR V7{
 
 #include "DSL.h"
 #include "common.cpp"
+#include "namespace.cpp"
+
+extern nametable_t nametable;
 
 size_t OP_SIZE = 32;
 
@@ -271,7 +274,11 @@ node_t *GetD(node_t *tokens, int *ptr){
     if(node_var == NULL){
         return NULL;
     }
-    
+    const char *var_name = node_var->value.str_value;
+    if(NameTableAdd(&nametable, var_name) == -1){
+        return NULL;
+    }
+
     if(!ISCOM){
         return NULL;
     }
@@ -286,7 +293,7 @@ node_t *GetD(node_t *tokens, int *ptr){
         return NULL;
     }
 
-    node_t *node_equ = _ASSIGN();
+    node_t *node_equ = _DECL();
 
     TreeNodeLink(node_var, node_equ, LEFT);
     TreeNodeLink(node_expr, node_equ, RIGHT);

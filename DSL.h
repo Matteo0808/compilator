@@ -29,8 +29,9 @@
 #define ISPOW       (ISOPERATION && (tokens[*ptr].value.operation_value == OP_POW))
 #define ISBLW       (ISOPERATION && (tokens[*ptr].value.operation_value == OP_BLW))
 #define ISABV       (ISOPERATION && (tokens[*ptr].value.operation_value == OP_ABV))
+#define ISEQU       (ISOPERATION && (tokens[*ptr].value.operation_value == OP_EQU))
 
-#define ISCMP       (ISEXC || ISBLW || ISABV)
+#define ISCMP       (ISEXC || ISBLW || ISABV || ISEQU)
 
 
 
@@ -61,10 +62,10 @@
 #define _DIV(node1, node2)    TreeNewNode(OPERATION, (elem_t){.operation_value = OP_DIV}, node1, node2)
 #define _POW(node1, node2)    TreeNewNode(OPERATION, (elem_t){.operation_value = OP_POW}, node1, node2)
 
+#define _DECL()   TreeNewNode(OPERATOR,  (elem_t){.operator_value = OP_DECLARATION}, NULL, NULL)
 #define _ASSIGN() TreeNewNode(OPERATOR,  (elem_t){.operator_value = OP_ASSIGN}, NULL, NULL)
 #define _IF()     TreeNewNode(OPERATOR,  (elem_t){.operator_value = OP_IF}, NULL, NULL)
 #define _THEN()   TreeNewNode(OPERATOR,  (elem_t){.operator_value = OP_THEN}, NULL, NULL)
-#define _ELSE()   TreeNewNode(OPERATOR,  (elem_t){.operator_value = OP_ELSE}, NULL, NULL)
 
 #define _DL Differentiate(node->left)
 #define _CL TreeDeepCopy(node->left)
